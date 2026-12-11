@@ -73,6 +73,7 @@ test name prefix and by configuration or configuration prefix.
 
 The server also serves logs and test source redirects:
 - `/log/[builder]/[configuration]/[build]/[test]`: Fetches logs for failing tests.
+- `/log/buildbucket/[buildbucket-id]/[log-path]`: Redirects to a Buildbucket build's LogDog log stream.
 - `/test/[revision]/[test-name]`: Redirects to the test source at the given SDK revision.
 - `/test/cl/[review-id]/[patchset-id]/[test-name]`: Redirects to the test source at the given CL patchset revision.
 

@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:current_results/src/api_impl.dart';
 import 'package:current_results/src/bucket.dart';
+import 'package:current_results/src/buildbucket.dart';
 import 'package:current_results/src/generated/google/pubsub/v1/pubsub.pbgrpc.dart'
     show PubsubMessage;
 import 'package:current_results/src/generated/query.pb.dart';
@@ -20,12 +21,13 @@ import 'package:test/test.dart';
 import '../bin/local_test_server.dart' show DirectoryBasedBucket;
 import 'rest_api_test.mocks.dart';
 
-@GenerateMocks([BucketNotifications, ResultsBucket])
+@GenerateMocks([BucketNotifications, ResultsBucket, BuildbucketClient])
 void main() {
   group('RestApi tests', () {
     late Slice slice;
     late RestApi restApi;
     late MockResultsBucket bucket;
+    late MockBuildbucketClient buildbucket;
 
     setUp(() {
       slice = Slice();
@@ -59,7 +61,9 @@ void main() {
       when(bucket.configurationDirectories()).thenAnswer((_) async => []);
       when(bucket.latestResults(any)).thenAnswer((_) async => []);
 
-      restApi = RestApi(slice, notifications, bucket);
+      buildbucket = MockBuildbucketClient();
+
+      restApi = RestApi(slice, notifications, bucket, buildbucket);
     });
 
     test('GET /v1/results - Returns all', () async {
@@ -225,7 +229,7 @@ void main() {
         ],
       );
 
-      final apiWithFetch = RestApi(slice, notifications, bucket);
+      final apiWithFetch = RestApi(slice, notifications, bucket, buildbucket);
 
       final request = Request('POST', Uri.parse('http://localhost/v1/fetch'));
       final response = await apiWithFetch.handleRequest(request);
@@ -295,6 +299,7 @@ void main() {
       final body = await response.readAsString();
       expect(body, contains('Current Results REST API'));
       expect(body, contains('Dart Test Logs'));
+      expect(body, contains('/log/buildbucket/'));
       expect(body, contains('Dart Test Sources'));
     });
 
@@ -441,6 +446,97 @@ void main() {
       expect(response.statusCode, 400);
       final body = await response.readAsString();
       expect(body, contains('error: Invalid log URL format'));
+    });
+
+    test('GET /log/buildbucket - redirects to resolved LogDog URL', () async {
+      final targetUrl = Uri.parse(
+        'https://logs.chromium.org/logs/dart/buildbucket/cr-buildbucket/'
+        '8662726432916656897/95257f963bfcc04c3acd6985cdd85eaa/+/'
+        'u/test_results/new_test_failures__logs_',
+      );
+      when(
+        buildbucket.resolveLogUrl(
+          8662726432916656897,
+          'u/test_results/new_test_failures__logs_',
+        ),
+      ).thenAnswer((_) async => targetUrl);
+
+      final request = Request(
+        'GET',
+        Uri.parse(
+          'http://localhost/log/buildbucket/8662726432916656897/'
+          'u/test_results/new_test_failures__logs_',
+        ),
+      );
+      final response = await restApi.handleRequest(request);
+
+      expect(response.statusCode, 302);
+      expect(response.headers['location'], targetUrl.toString());
+      expect(response.headers['Expires'], isNotNull);
+      expect(response.headers['Access-Control-Allow-Origin'], '*');
+    });
+
+    test('GET /log/buildbucket - not found returns 404', () async {
+      when(
+        buildbucket.resolveLogUrl(
+          12345,
+          'u/test_results/new_test_failures__logs_',
+        ),
+      ).thenAnswer((_) async => null);
+
+      final request = Request(
+        'GET',
+        Uri.parse(
+          'http://localhost/log/buildbucket/12345/'
+          'u/test_results/new_test_failures__logs_',
+        ),
+      );
+      final response = await restApi.handleRequest(request);
+
+      expect(response.statusCode, 404);
+      final body = await response.readAsString();
+      expect(body, contains('No LogDog prefix found'));
+    });
+
+    test('GET /log/buildbucket - malformed URLs return 400', () async {
+      for (final url in [
+        'http://localhost/log/buildbucket/8662726432916656897',
+        'http://localhost/log/buildbucket/not-a-number/u/test_results/new_test_failures__logs_',
+        'http://localhost/log/buildbucket/8662726432916656897/u/bad\$path',
+        'http://localhost/log/buildbucket/8662726432916656897/u/test_results/',
+        'http://localhost/log/buildbucket/8662726432916656897//u/test_results',
+        'http://localhost/log/buildbucket/0/u/test_results/new_test_failures__logs_',
+        'http://localhost/log/buildbucket/99999999999999999999/u/test_results/new_test_failures__logs_',
+      ]) {
+        final request = Request('GET', Uri.parse(url));
+        final response = await restApi.handleRequest(request);
+
+        expect(response.statusCode, 400, reason: 'URL: $url');
+        verifyZeroInteractions(buildbucket);
+        verifyZeroInteractions(bucket);
+      }
+    });
+
+    test('GET /log/buildbucket - upstream error returns 500', () async {
+      when(
+        buildbucket.resolveLogUrl(
+          8662726432916656897,
+          'u/test_results/new_test_failures__logs_',
+        ),
+      ).thenThrow(Exception('upstream failure'));
+
+      final request = Request(
+        'GET',
+        Uri.parse(
+          'http://localhost/log/buildbucket/8662726432916656897/'
+          'u/test_results/new_test_failures__logs_',
+        ),
+      );
+      final response = await restApi.handleRequest(request);
+
+      expect(response.statusCode, 500);
+      final body = await response.readAsString();
+      expect(body, 'Internal server error');
     });
 
     test('GET /test - redirect to source', () async {
