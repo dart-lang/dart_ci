@@ -37,7 +37,7 @@
         <div *deferredContent>
           <h4>{{change.name}}</h4>
           <a
-              href="https://dart-current-results.web.app/#/filter={{change.name}}&showAll"
+              href="https://dart-current-results.web.app/?filter={{change.name}}&showAll=true"
               target="_blank">
             current test results
           </a><br>
@@ -62,7 +62,7 @@
         <div *deferredContent>
           <h4>{{change.name}}</h4>
           <a
-              href="https://dart-current-results.web.app/#/filter={{change.name}}&showAll"
+              href="https://dart-current-results.web.app/?filter={{change.name}}&showAll=true"
               target="_blank">
             current test results
           </a><br>
@@ -78,14 +78,14 @@
                 target="_blank">
               history
             </a>
-            <a *ngIf="buildbucketID(change.patchset, configuration) != null && change.result != 'flaky'"
+            <a *ngIf="buildbucketID(change.patchset, configuration) != null && !change.flaky"
                target="_blank"
-               href="https://logs.chromium.org/logs/dart/buildbucket/cr-buildbucket/{{buildbucketID(change.patchset, configuration)}}/+/u/test_results/new_test_failures__logs_">
+               href="https://current-results-qvyo5rktwa-uc.a.run.app/log/buildbucket/{{buildbucketID(change.patchset, configuration)}}/u/test_results/new_test_failures__logs_">
               log
             </a>
-            <a *ngIf="buildbucketID(change.patchset, configuration) != null && change.result == 'flaky'"
+            <a *ngIf="buildbucketID(change.patchset, configuration) != null && change.flaky"
                 target="_blank"
-                href="https://logs.chromium.org/logs/dart/buildbucket/cr-buildbucket/{{buildbucketID(change.patchset, configuration)}}/+/u/find_ignored_flaky_test_failure_logs/raw_io.output_text">
+                href="https://current-results-qvyo5rktwa-uc.a.run.app/log/buildbucket/{{buildbucketID(change.patchset, configuration)}}/u/find_ignored_flaky_test_failure_logs/raw_io.output_text">
               log
             </a>
             <a href="{{getTestSource(change, true)}}" target="_blank">source</a>
