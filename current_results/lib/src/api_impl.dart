@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:current_results/src/bucket.dart';
+import 'package:current_results/src/buildbucket.dart';
 import 'package:current_results/src/generated/query.pb.dart';
 import 'package:current_results/src/notifications.dart';
 import 'package:current_results/src/slice.dart';
@@ -32,8 +33,14 @@ class RestApi {
   final Slice current;
   final BucketNotifications notifications;
   final ResultsBucket bucket;
+  final BuildbucketClient buildbucket;
 
-  RestApi(this.current, this.notifications, this.bucket);
+  RestApi(
+    this.current,
+    this.notifications,
+    this.bucket, {
+    BuildbucketClient? buildbucket,
+  }) : buildbucket = buildbucket ?? BuildbucketClient();
 
   Router get router => _$RestApiRouter(this);
 
@@ -50,6 +57,69 @@ class RestApi {
     _frontPageHtml,
     headers: {'Content-Type': 'text/html; charset=utf-8', ..._corsHeaders},
   );
+
+  @Route.get('/log/buildbucket/<path|.*>')
+  Future<Response> _redirectToBuildbucketLog(
+    Request request,
+    String path,
+  ) async {
+    final parts = path.split('/');
+    if (parts.length < 2 ||
+        parts[0].isEmpty ||
+        parts.skip(1).join('/').isEmpty) {
+      return Response.badRequest(
+        body:
+            'error: Invalid buildbucket log URL format. Expected /log/buildbucket/[buildbucket-id]/[log-path]',
+        headers: {'Content-Type': 'text/plain; charset=utf-8', ..._corsHeaders},
+      );
+    }
+    final buildbucketId = parts[0];
+    final logPath = parts.skip(1).join('/');
+
+    try {
+      validateBuildbucketLogRequest(
+        buildbucketId: buildbucketId,
+        logPath: logPath,
+      );
+    } on UserVisibleFailure catch (e) {
+      return Response.badRequest(
+        body: e.toString(),
+        headers: {'Content-Type': 'text/plain; charset=utf-8', ..._corsHeaders},
+      );
+    }
+
+    try {
+      final logUrl = await buildbucket.resolveLogUrl(buildbucketId, logPath);
+      if (logUrl == null) {
+        return Response.notFound(
+          'error: No LogDog prefix found for buildbucket build $buildbucketId',
+          headers: {
+            'Content-Type': 'text/plain; charset=utf-8',
+            ..._corsHeaders,
+          },
+        );
+      }
+      return Response.found(
+        logUrl.toString(),
+        headers: {
+          'Expires': HttpDate.format(
+            DateTime.now().add(const Duration(days: 30)),
+          ),
+          ..._corsHeaders,
+        },
+      );
+    } catch (e, st) {
+      _log.severe(
+        'Error resolving buildbucket log URL for build $buildbucketId, path $logPath',
+        e,
+        st,
+      );
+      return Response.internalServerError(
+        body: 'Internal server error',
+        headers: _corsHeaders,
+      );
+    }
+  }
 
   @Route.get('/log/<path|.*>')
   Future<Response> _serveLog(Request request, String path) async {
@@ -370,6 +440,7 @@ const _frontPageHtml = """<!DOCTYPE html>
       <li><code>/log/any/[configuration name]/latest/[test name prefix]*</code></li>
       <li><code>/log/[builder]/[configuration name]/latest/[test name]</code></li>
       <li><code>/log/[builder]/*/latest/[test name]</code></li>
+      <li><code>/log/buildbucket/[buildbucket-id]/[log-path]</code></li>
     </ul>
     <p>and all combinations of these except <code>/log/any/*/...</code>.</p>
 
