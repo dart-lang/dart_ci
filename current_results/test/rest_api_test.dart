@@ -63,7 +63,7 @@ void main() {
 
       buildbucket = MockBuildbucketClient();
 
-      restApi = RestApi(slice, notifications, bucket, buildbucket: buildbucket);
+      restApi = RestApi(slice, notifications, bucket, buildbucket);
     });
 
     test('GET /v1/results - Returns all', () async {
@@ -229,7 +229,7 @@ void main() {
         ],
       );
 
-      final apiWithFetch = RestApi(slice, notifications, bucket);
+      final apiWithFetch = RestApi(slice, notifications, bucket, buildbucket);
 
       final request = Request('POST', Uri.parse('http://localhost/v1/fetch'));
       final response = await apiWithFetch.handleRequest(request);

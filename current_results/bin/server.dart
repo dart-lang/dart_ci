@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:current_results/src/api_impl.dart';
 import 'package:current_results/src/bucket.dart';
+import 'package:current_results/src/buildbucket.dart';
 import 'package:current_results/src/logger.dart';
 import 'package:current_results/src/notifications.dart';
 import 'package:current_results/src/slice.dart';
@@ -33,7 +34,7 @@ Future<void> startServer(int port, ResultsBucket bucket) async {
   await notifications.initialize();
   final current = await loadData(bucket);
 
-  final restApi = RestApi(current, notifications, bucket);
+  final restApi = RestApi(current, notifications, bucket, BuildbucketClient());
   final shelfServer = await shelf_io.serve(
     restApi.handleRequest,
     '0.0.0.0',

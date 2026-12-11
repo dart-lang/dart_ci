@@ -35,12 +35,7 @@ class RestApi {
   final ResultsBucket bucket;
   final BuildbucketClient buildbucket;
 
-  RestApi(
-    this.current,
-    this.notifications,
-    this.bucket, {
-    BuildbucketClient? buildbucket,
-  }) : buildbucket = buildbucket ?? BuildbucketClient();
+  RestApi(this.current, this.notifications, this.bucket, this.buildbucket);
 
   Router get router => _$RestApiRouter(this);
 
