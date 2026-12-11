@@ -29,6 +29,11 @@ const _corsHeaders = {
   'Access-Control-Expose-Headers': 'Content-Length,Content-Range',
 };
 
+const _plainTextHeaders = {
+  'Content-Type': 'text/plain; charset=utf-8',
+  ..._corsHeaders,
+};
+
 class RestApi {
   final Slice current;
   final BucketNotifications notifications;
@@ -53,24 +58,12 @@ class RestApi {
     headers: {'Content-Type': 'text/html; charset=utf-8', ..._corsHeaders},
   );
 
-  @Route.get('/log/buildbucket/<path|.*>')
+  @Route.get('/log/buildbucket/<buildbucketId>/<logPath|.+>')
   Future<Response> _redirectToBuildbucketLog(
     Request request,
-    String path,
+    String buildbucketId,
+    String logPath,
   ) async {
-    final parts = path.split('/');
-    if (parts.length < 2 ||
-        parts[0].isEmpty ||
-        parts.skip(1).join('/').isEmpty) {
-      return Response.badRequest(
-        body:
-            'error: Invalid buildbucket log URL format. Expected /log/buildbucket/[buildbucket-id]/[log-path]',
-        headers: {'Content-Type': 'text/plain; charset=utf-8', ..._corsHeaders},
-      );
-    }
-    final buildbucketId = parts[0];
-    final logPath = parts.skip(1).join('/');
-
     try {
       validateBuildbucketLogRequest(
         buildbucketId: buildbucketId,
@@ -79,7 +72,7 @@ class RestApi {
     } on UserVisibleFailure catch (e) {
       return Response.badRequest(
         body: e.toString(),
-        headers: {'Content-Type': 'text/plain; charset=utf-8', ..._corsHeaders},
+        headers: _plainTextHeaders,
       );
     }
 
@@ -88,10 +81,7 @@ class RestApi {
       if (logUrl == null) {
         return Response.notFound(
           'error: No LogDog prefix found for buildbucket build $buildbucketId',
-          headers: {
-            'Content-Type': 'text/plain; charset=utf-8',
-            ..._corsHeaders,
-          },
+          headers: _plainTextHeaders,
         );
       }
       return Response.found(
@@ -123,7 +113,7 @@ class RestApi {
       return Response.badRequest(
         body:
             'error: Invalid log URL format. Expected /log/[builder]/[configuration]/[build]/[test]',
-        headers: {'Content-Type': 'text/plain; charset=utf-8', ..._corsHeaders},
+        headers: _plainTextHeaders,
       );
     }
     final builder = parts[0];
@@ -140,7 +130,7 @@ class RestApi {
     } on UserVisibleFailure catch (e) {
       return Response.badRequest(
         body: e.toString(),
-        headers: {'Content-Type': 'text/plain; charset=utf-8', ..._corsHeaders},
+        headers: _plainTextHeaders,
       );
     }
 
@@ -154,13 +144,7 @@ class RestApi {
           headers: _corsHeaders,
         );
       } on UserVisibleFailure catch (e) {
-        return Response.notFound(
-          e.toString(),
-          headers: {
-            'Content-Type': 'text/plain; charset=utf-8',
-            ..._corsHeaders,
-          },
-        );
+        return Response.notFound(e.toString(), headers: _plainTextHeaders);
       } catch (e, st) {
         _log.severe('Error getting latest build for log request: $path', e, st);
         return Response.internalServerError(
@@ -176,27 +160,20 @@ class RestApi {
         return Response.notFound(
           'error: No logs found for test $test on build $build of '
           'builder $builder, configuration $configuration',
-          headers: {
-            'Content-Type': 'text/plain; charset=utf-8',
-            ..._corsHeaders,
-          },
+          headers: _plainTextHeaders,
         );
       }
       return Response.ok(
         log,
         headers: {
-          'Content-Type': 'text/plain; charset=utf-8',
+          ..._plainTextHeaders,
           'Expires': HttpDate.format(
             DateTime.now().add(const Duration(days: 30)),
           ),
-          ..._corsHeaders,
         },
       );
     } on UserVisibleFailure catch (e) {
-      return Response.notFound(
-        e.toString(),
-        headers: {'Content-Type': 'text/plain; charset=utf-8', ..._corsHeaders},
-      );
+      return Response.notFound(e.toString(), headers: _plainTextHeaders);
     } catch (e, st) {
       _log.severe('Error serving log for $path', e, st);
       return Response.internalServerError(
@@ -213,7 +190,7 @@ class RestApi {
       return Response.badRequest(
         body:
             'error: Invalid test URL format. Expected /test/[revision]/[test-name] or /test/cl/[review]/[patchset]/[test-name]',
-        headers: {'Content-Type': 'text/plain; charset=utf-8', ..._corsHeaders},
+        headers: _plainTextHeaders,
       );
     }
     final isCl = parts.first == 'cl';
@@ -221,13 +198,13 @@ class RestApi {
       return Response.badRequest(
         body:
             'error: Invalid CL test URL format. Expected /test/cl/[review-id]/[patchset-id]/[test-name]',
-        headers: {'Content-Type': 'text/plain; charset=utf-8', ..._corsHeaders},
+        headers: _plainTextHeaders,
       );
     } else if (!isCl && parts.length < 2) {
       return Response.badRequest(
         body:
             'error: Invalid test URL format. Expected /test/[revision]/[test-name]',
-        headers: {'Content-Type': 'text/plain; charset=utf-8', ..._corsHeaders},
+        headers: _plainTextHeaders,
       );
     }
 
@@ -238,10 +215,7 @@ class RestApi {
       if (review == null || patchset == null) {
         return Response.badRequest(
           body: 'error: Invalid review or patchset ID',
-          headers: {
-            'Content-Type': 'text/plain; charset=utf-8',
-            ..._corsHeaders,
-          },
+          headers: _plainTextHeaders,
         );
       }
       try {
@@ -252,13 +226,7 @@ class RestApi {
           e,
           st,
         );
-        return Response.notFound(
-          'error: $e',
-          headers: {
-            'Content-Type': 'text/plain; charset=utf-8',
-            ..._corsHeaders,
-          },
-        );
+        return Response.notFound('error: $e', headers: _plainTextHeaders);
       }
     } else {
       revision = parts.first;
@@ -273,10 +241,7 @@ class RestApi {
           "No rules found that match test name '$testName'."
           " If you think that this test name should work, please send a"
           " message to dart-engprod@.",
-          headers: {
-            'Content-Type': 'text/plain; charset=utf-8',
-            ..._corsHeaders,
-          },
+          headers: _plainTextHeaders,
         );
       }
     } catch (e, st) {
@@ -285,10 +250,7 @@ class RestApi {
         e,
         st,
       );
-      return Response.notFound(
-        'error: $e',
-        headers: {'Content-Type': 'text/plain; charset=utf-8', ..._corsHeaders},
-      );
+      return Response.notFound('error: $e', headers: _plainTextHeaders);
     }
   }
 
@@ -312,10 +274,7 @@ class RestApi {
       if (pageSize == null || pageSize < 0) {
         return Response.badRequest(
           body: 'error: Invalid pageSize: $pageSizeString',
-          headers: {
-            'Content-Type': 'text/plain; charset=utf-8',
-            ..._corsHeaders,
-          },
+          headers: _plainTextHeaders,
         );
       }
       protoRequest.pageSize = pageSize;
@@ -329,7 +288,7 @@ class RestApi {
     } on FormatException catch (e) {
       return Response.badRequest(
         body: 'error: ${e.message}',
-        headers: {'Content-Type': 'text/plain; charset=utf-8', ..._corsHeaders},
+        headers: _plainTextHeaders,
       );
     }
   }
@@ -346,10 +305,7 @@ class RestApi {
       if (limit == null || limit < 0) {
         return Response.badRequest(
           body: 'error: Invalid limit: $limitString',
-          headers: {
-            'Content-Type': 'text/plain; charset=utf-8',
-            ..._corsHeaders,
-          },
+          headers: _plainTextHeaders,
         );
       }
       protoRequest.limit = limit;

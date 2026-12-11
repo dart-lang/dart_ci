@@ -506,8 +506,6 @@ void main() {
       final response = await restApi.handleRequest(request);
 
       expect(response.statusCode, 400);
-      final body = await response.readAsString();
-      expect(body, contains('error: Invalid buildbucket log URL format'));
       verifyZeroInteractions(buildbucket);
     });
 
