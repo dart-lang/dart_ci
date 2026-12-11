@@ -78,12 +78,12 @@
                 target="_blank">
               history
             </a>
-            <a *ngIf="buildbucketID(change.patchset, configuration) != null && change.result != 'flaky'"
+            <a *ngIf="buildbucketID(change.patchset, configuration) != null && !change.flaky"
                target="_blank"
                href="https://current-results-qvyo5rktwa-uc.a.run.app/log/buildbucket/{{buildbucketID(change.patchset, configuration)}}/u/test_results/new_test_failures__logs_">
               log
             </a>
-            <a *ngIf="buildbucketID(change.patchset, configuration) != null && change.result == 'flaky'"
+            <a *ngIf="buildbucketID(change.patchset, configuration) != null && change.flaky"
                 target="_blank"
                 href="https://current-results-qvyo5rktwa-uc.a.run.app/log/buildbucket/{{buildbucketID(change.patchset, configuration)}}/u/find_ignored_flaky_test_failure_logs/raw_io.output_text">
               log
