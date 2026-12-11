@@ -456,7 +456,7 @@ void main() {
       );
       when(
         buildbucket.resolveLogUrl(
-          '8662726432916656897',
+          8662726432916656897,
           'u/test_results/new_test_failures__logs_',
         ),
       ).thenAnswer((_) async => targetUrl);
@@ -479,7 +479,7 @@ void main() {
     test('GET /log/buildbucket - not found returns 404', () async {
       when(
         buildbucket.resolveLogUrl(
-          '12345',
+          12345,
           'u/test_results/new_test_failures__logs_',
         ),
       ).thenAnswer((_) async => null);
@@ -498,30 +498,29 @@ void main() {
       expect(body, contains('No LogDog prefix found'));
     });
 
-    test('GET /log/buildbucket - malformed URLs do not match route', () async {
+    test('GET /log/buildbucket - malformed URLs return 400', () async {
       for (final url in [
         'http://localhost/log/buildbucket/8662726432916656897',
         'http://localhost/log/buildbucket/not-a-number/u/test_results/new_test_failures__logs_',
         'http://localhost/log/buildbucket/8662726432916656897/u/bad\$path',
         'http://localhost/log/buildbucket/8662726432916656897/u/test_results/',
         'http://localhost/log/buildbucket/8662726432916656897//u/test_results',
+        'http://localhost/log/buildbucket/0/u/test_results/new_test_failures__logs_',
+        'http://localhost/log/buildbucket/99999999999999999999/u/test_results/new_test_failures__logs_',
       ]) {
         final request = Request('GET', Uri.parse(url));
         final response = await restApi.handleRequest(request);
 
-        expect(
-          response.statusCode,
-          greaterThanOrEqualTo(400),
-          reason: 'URL: $url',
-        );
+        expect(response.statusCode, 400, reason: 'URL: $url');
         verifyZeroInteractions(buildbucket);
+        verifyZeroInteractions(bucket);
       }
     });
 
     test('GET /log/buildbucket - upstream error returns 500', () async {
       when(
         buildbucket.resolveLogUrl(
-          '8662726432916656897',
+          8662726432916656897,
           'u/test_results/new_test_failures__logs_',
         ),
       ).thenThrow(Exception('upstream failure'));

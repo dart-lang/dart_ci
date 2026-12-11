@@ -66,11 +66,18 @@ class RestApi {
     String buildbucketId,
     String logPath,
   ) async {
+    final id = int.tryParse(buildbucketId);
+    if (id == null || id <= 0) {
+      return Response.badRequest(
+        body: 'error: Invalid buildbucket ID: $buildbucketId',
+        headers: _plainTextHeaders,
+      );
+    }
     try {
-      final logUrl = await buildbucket.resolveLogUrl(buildbucketId, logPath);
+      final logUrl = await buildbucket.resolveLogUrl(id, logPath);
       if (logUrl == null) {
         return Response.notFound(
-          'error: No LogDog prefix found for buildbucket build $buildbucketId',
+          'error: No LogDog prefix found for buildbucket build $id',
           headers: _plainTextHeaders,
         );
       }
@@ -85,7 +92,7 @@ class RestApi {
       );
     } catch (e, st) {
       _log.severe(
-        'Error resolving buildbucket log URL for build $buildbucketId, path $logPath',
+        'Error resolving buildbucket log URL for build $id, path $logPath',
         e,
         st,
       );
@@ -95,6 +102,15 @@ class RestApi {
       );
     }
   }
+
+  @Route.get('/log/buildbucket/<ignored|.*>')
+  Future<Response> _invalidBuildbucketLog(Request request) async =>
+      Response.badRequest(
+        body:
+            'error: Invalid buildbucket log URL format. '
+            'Expected /log/buildbucket/[buildbucket-id]/[log-path]',
+        headers: _plainTextHeaders,
+      );
 
   @Route.get('/log/<path|.*>')
   Future<Response> _serveLog(Request request, String path) async {

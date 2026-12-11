@@ -35,7 +35,7 @@ void main() {
 
       final client = BuildbucketClient(client: mockClient);
       final url = await client.resolveLogUrl(
-        '8662726432916656897',
+        8662726432916656897,
         'u/test_results/new_test_failures__logs_',
       );
       expect(
@@ -58,7 +58,7 @@ void main() {
 
       final client = BuildbucketClient(client: mockClient);
       final url = await client.resolveLogUrl(
-        '8663342308096466401',
+        8663342308096466401,
         'u/find_ignored_flaky_test_failure_logs/raw_io.output_text',
       );
       expect(
@@ -76,7 +76,7 @@ void main() {
         );
         final client = BuildbucketClient(client: mockClient);
         final url = await client.resolveLogUrl(
-          '12345',
+          12345,
           'u/test_results/new_test_failures__logs_',
         );
         expect(url, isNull);
@@ -94,7 +94,7 @@ void main() {
       final client = BuildbucketClient(client: mockClient);
       expect(
         await client.resolveLogUrl(
-          '8662726432916656897',
+          8662726432916656897,
           'u/test_results/new_test_failures__logs_',
         ),
         isNull,
@@ -114,7 +114,7 @@ void main() {
       );
       expect(
         await wrongProject.resolveLogUrl(
-          '123',
+          123,
           'u/test_results/new_test_failures__logs_',
         ),
         isNull,
@@ -132,12 +132,46 @@ void main() {
       );
       expect(
         await wrongHost.resolveLogUrl(
-          '123',
+          123,
           'u/test_results/new_test_failures__logs_',
         ),
         isNull,
       );
     });
+
+    test(
+      'throws ArgumentError for non-positive ID or invalid logPath',
+      () async {
+        final client = BuildbucketClient(
+          client: MockClient(
+            (_) async => throw StateError('should not call HTTP'),
+          ),
+        );
+        for (final id in [0, -1]) {
+          expect(
+            () => client.resolveLogUrl(
+              id,
+              'u/test_results/new_test_failures__logs_',
+            ),
+            throwsArgumentError,
+          );
+        }
+        for (final path in [
+          '',
+          '/u/stdout',
+          'u/stdout/',
+          'u//stdout',
+          'u/../secret',
+          'u/bad\$path',
+        ]) {
+          expect(
+            () => client.resolveLogUrl(8662726432916656897, path),
+            throwsArgumentError,
+            reason: 'Expected "$path" to be rejected',
+          );
+        }
+      },
+    );
 
     test(
       'throws on server error, invalid pRPC header, or bad prefix',
@@ -147,7 +181,7 @@ void main() {
         );
         expect(
           () => serverError.resolveLogUrl(
-            '123',
+            123,
             'u/test_results/new_test_failures__logs_',
           ),
           throwsException,
@@ -158,7 +192,7 @@ void main() {
         );
         expect(
           () => badPrpc.resolveLogUrl(
-            '123',
+            123,
             'u/test_results/new_test_failures__logs_',
           ),
           throwsException,
@@ -176,7 +210,7 @@ void main() {
         );
         expect(
           () => badPrefix.resolveLogUrl(
-            '123',
+            123,
             'u/test_results/new_test_failures__logs_',
           ),
           throwsException,

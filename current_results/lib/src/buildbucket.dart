@@ -30,12 +30,33 @@ class BuildbucketClient {
   /// Resolves the LogDog viewer URL for [logPath] in Buildbucket build
   /// [buildbucketId].
   ///
+  /// Preconditions:
+  /// - [buildbucketId] must be positive.
+  /// - [logPath] must be a valid slash-separated LogDog stream path (matching
+  ///   `_logdogPathRegExp`).
+  ///
   /// Returns `null` if the build or its LogDog prefix cannot be found (for
   /// example, if the build does not exist, has expired, has not started yet,
   /// or does not belong to the `dart` project).
   ///
-  /// Throws an [Exception] if Buildbucket returns an unexpected error.
-  Future<Uri?> resolveLogUrl(String buildbucketId, String logPath) async {
+  /// Throws an [ArgumentError] if preconditions are violated, or an
+  /// [Exception] if Buildbucket returns an unexpected error.
+  Future<Uri?> resolveLogUrl(int buildbucketId, String logPath) async {
+    if (buildbucketId <= 0) {
+      throw ArgumentError.value(
+        buildbucketId,
+        'buildbucketId',
+        'must be positive',
+      );
+    }
+    if (!_logdogPathRegExp.hasMatch(logPath)) {
+      throw ArgumentError.value(
+        logPath,
+        'logPath',
+        'contains illegal characters',
+      );
+    }
+
     final response = await _client
         .post(
           _getBuildUri,
@@ -44,7 +65,7 @@ class BuildbucketClient {
             'Accept': 'application/json',
           },
           body: jsonEncode({
-            'id': buildbucketId,
+            'id': '$buildbucketId',
             'mask': {'fields': 'infra.logdog'},
           }),
         )
