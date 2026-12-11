@@ -58,24 +58,14 @@ class RestApi {
     headers: {'Content-Type': 'text/html; charset=utf-8', ..._corsHeaders},
   );
 
-  @Route.get('/log/buildbucket/<buildbucketId>/<logPath|.+>')
+  @Route.get(
+    r'/log/buildbucket/<buildbucketId|[0-9]+>/<logPath|[a-zA-Z0-9][a-zA-Z0-9:._-]*(?:/[a-zA-Z0-9][a-zA-Z0-9:._-]*)*>',
+  )
   Future<Response> _redirectToBuildbucketLog(
     Request request,
     String buildbucketId,
     String logPath,
   ) async {
-    try {
-      validateBuildbucketLogRequest(
-        buildbucketId: buildbucketId,
-        logPath: logPath,
-      );
-    } on UserVisibleFailure catch (e) {
-      return Response.badRequest(
-        body: e.toString(),
-        headers: _plainTextHeaders,
-      );
-    }
-
     try {
       final logUrl = await buildbucket.resolveLogUrl(buildbucketId, logPath);
       if (logUrl == null) {

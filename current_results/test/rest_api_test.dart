@@ -498,46 +498,24 @@ void main() {
       expect(body, contains('No LogDog prefix found'));
     });
 
-    test('GET /log/buildbucket - missing log path returns 400', () async {
-      final request = Request(
-        'GET',
-        Uri.parse('http://localhost/log/buildbucket/8662726432916656897'),
-      );
-      final response = await restApi.handleRequest(request);
+    test('GET /log/buildbucket - malformed URLs do not match route', () async {
+      for (final url in [
+        'http://localhost/log/buildbucket/8662726432916656897',
+        'http://localhost/log/buildbucket/not-a-number/u/test_results/new_test_failures__logs_',
+        'http://localhost/log/buildbucket/8662726432916656897/u/bad\$path',
+        'http://localhost/log/buildbucket/8662726432916656897/u/test_results/',
+        'http://localhost/log/buildbucket/8662726432916656897//u/test_results',
+      ]) {
+        final request = Request('GET', Uri.parse(url));
+        final response = await restApi.handleRequest(request);
 
-      expect(response.statusCode, 400);
-      verifyZeroInteractions(buildbucket);
-    });
-
-    test('GET /log/buildbucket - invalid buildbucket ID returns 400', () async {
-      final request = Request(
-        'GET',
-        Uri.parse(
-          'http://localhost/log/buildbucket/not-a-number/'
-          'u/test_results/new_test_failures__logs_',
-        ),
-      );
-      final response = await restApi.handleRequest(request);
-
-      expect(response.statusCode, 400);
-      final body = await response.readAsString();
-      expect(body, contains('is not a valid number'));
-      verifyZeroInteractions(buildbucket);
-    });
-
-    test('GET /log/buildbucket - invalid log path returns 400', () async {
-      final request = Request(
-        'GET',
-        Uri.parse(
-          'http://localhost/log/buildbucket/8662726432916656897/u/bad\$path',
-        ),
-      );
-      final response = await restApi.handleRequest(request);
-
-      expect(response.statusCode, 400);
-      final body = await response.readAsString();
-      expect(body, contains('contains illegal characters'));
-      verifyZeroInteractions(buildbucket);
+        expect(
+          response.statusCode,
+          greaterThanOrEqualTo(400),
+          reason: 'URL: $url',
+        );
+        verifyZeroInteractions(buildbucket);
+      }
     });
 
     test('GET /log/buildbucket - upstream error returns 500', () async {

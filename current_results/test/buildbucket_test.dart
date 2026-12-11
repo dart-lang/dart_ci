@@ -4,67 +4,12 @@
 
 import 'dart:convert';
 
-import 'package:current_results/src/bucket.dart' show UserVisibleFailure;
 import 'package:current_results/src/buildbucket.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:test/test.dart';
 
 void main() {
-  group('validateBuildbucketLogRequest', () {
-    test('accepts valid buildbucket ID and log paths', () {
-      expect(
-        () => validateBuildbucketLogRequest(
-          buildbucketId: '8662726432916656897',
-          logPath: 'u/test_results/new_test_failures__logs_',
-        ),
-        returnsNormally,
-      );
-      expect(
-        () => validateBuildbucketLogRequest(
-          buildbucketId: '8663342308096466401',
-          logPath: 'u/find_ignored_flaky_test_failure_logs/raw_io.output_text',
-        ),
-        returnsNormally,
-      );
-    });
-
-    test('rejects invalid buildbucket IDs', () {
-      for (final id in ['', 'abc', '123abc', '-123']) {
-        expect(
-          () => validateBuildbucketLogRequest(
-            buildbucketId: id,
-            logPath: 'u/test_results/new_test_failures__logs_',
-          ),
-          throwsA(isA<UserVisibleFailure>()),
-        );
-      }
-    });
-
-    test('rejects invalid log paths', () {
-      for (final path in [
-        '',
-        '/u/test_results/stdout',
-        'u/test_results/',
-        'u//stdout',
-        'u/../secret',
-        '.hidden/stdout',
-        'u/test_results/stdout?foo=bar',
-        'u/test_results/stdout#frag',
-        'u/test results/stdout',
-      ]) {
-        expect(
-          () => validateBuildbucketLogRequest(
-            buildbucketId: '8662726432916656897',
-            logPath: path,
-          ),
-          throwsA(isA<UserVisibleFailure>()),
-          reason: 'Expected "$path" to be rejected',
-        );
-      }
-    });
-  });
-
   group('BuildbucketClient.resolveLogUrl', () {
     test('resolves URL for build with randomized LogDog prefix nonce', () async {
       final mockClient = MockClient((request) async {

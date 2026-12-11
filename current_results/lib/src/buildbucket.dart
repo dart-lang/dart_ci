@@ -5,44 +5,15 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:current_results/src/bucket.dart' show UserVisibleFailure;
 import 'package:http/http.dart' as http;
 
 const _buildbucketPrpcPrefix = ")]}'";
 const _allowedLogdogHost = 'logs.chromium.org';
 const _allowedLogdogProject = 'dart';
 
-final _digitsRegExp = RegExp(r'^\d+$');
-final _logdogSegmentRegExp = RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9:._-]*$');
-
-/// Validates [buildbucketId] and [logPath] for a Buildbucket LogDog redirect
-/// request.
-///
-/// Preconditions:
-/// - [buildbucketId] must be a non-empty string of digits.
-/// - [logPath] must be a non-empty slash-separated LogDog stream path where
-///   each segment starts with an alphanumeric character and contains only
-///   alphanumeric characters, colons, dots, underscores, or dashes.
-///
-/// Throws [UserVisibleFailure] if either parameter is invalid.
-void validateBuildbucketLogRequest({
-  required String buildbucketId,
-  required String logPath,
-}) {
-  if (!_digitsRegExp.hasMatch(buildbucketId)) {
-    throw UserVisibleFailure(
-      'Buildbucket ID $buildbucketId is not a valid number',
-    );
-  }
-  if (logPath.isEmpty || logPath.startsWith('/') || logPath.endsWith('/')) {
-    throw UserVisibleFailure('Invalid log path: $logPath');
-  }
-  for (final segment in logPath.split('/')) {
-    if (!_logdogSegmentRegExp.hasMatch(segment)) {
-      throw UserVisibleFailure('Log path $logPath contains illegal characters');
-    }
-  }
-}
+final _logdogPathRegExp = RegExp(
+  r'^[a-zA-Z0-9][a-zA-Z0-9:._-]*(?:/[a-zA-Z0-9][a-zA-Z0-9:._-]*)*$',
+);
 
 /// Client for resolving Buildbucket build LogDog URLs via the Buildbucket v2
 /// pRPC API.
@@ -63,14 +34,8 @@ class BuildbucketClient {
   /// example, if the build does not exist, has expired, has not started yet,
   /// or does not belong to the `dart` project).
   ///
-  /// Throws [UserVisibleFailure] if [buildbucketId] or [logPath] fail
-  /// validation, or an [Exception] if Buildbucket returns an unexpected error.
+  /// Throws an [Exception] if Buildbucket returns an unexpected error.
   Future<Uri?> resolveLogUrl(String buildbucketId, String logPath) async {
-    validateBuildbucketLogRequest(
-      buildbucketId: buildbucketId,
-      logPath: logPath,
-    );
-
     final response = await _client
         .post(
           _getBuildUri,
@@ -102,35 +67,26 @@ class BuildbucketClient {
         'Got invalid pRPC response from Buildbucket for build $buildbucketId',
       );
     }
-    final data =
-        jsonDecode(body.substring(_buildbucketPrpcPrefix.length))
-            as Map<String, dynamic>;
-    final infra = data['infra'];
-    if (infra is! Map<String, dynamic>) return null;
-    final logdog = infra['logdog'];
-    if (logdog is! Map<String, dynamic>) return null;
-
-    final hostname = logdog['hostname'];
-    final project = logdog['project'];
-    final prefix = logdog['prefix'];
-    if (hostname is! String ||
-        project is! String ||
-        prefix is! String ||
-        prefix.isEmpty) {
-      return null;
-    }
-    if (hostname != _allowedLogdogHost || project != _allowedLogdogProject) {
-      return null;
-    }
-    if (prefix.startsWith('/') ||
-        prefix.endsWith('/') ||
-        prefix.split('/').any((s) => !_logdogSegmentRegExp.hasMatch(s))) {
-      throw Exception(
-        'Got invalid LogDog prefix "$prefix" for build $buildbucketId',
+    if (jsonDecode(body.substring(_buildbucketPrpcPrefix.length)) case {
+      'infra': {
+        'logdog': {
+          'hostname': _allowedLogdogHost,
+          'project': _allowedLogdogProject,
+          'prefix': final String prefix,
+        },
+      },
+    } when prefix.isNotEmpty) {
+      if (!_logdogPathRegExp.hasMatch(prefix)) {
+        throw Exception(
+          'Got invalid LogDog prefix "$prefix" for build $buildbucketId',
+        );
+      }
+      return Uri.https(
+        _allowedLogdogHost,
+        '/logs/$_allowedLogdogProject/$prefix/+/$logPath',
       );
     }
-
-    return Uri.https(hostname, '/logs/$project/$prefix/+/$logPath');
+    return null;
   }
 
   void close() => _client.close();
