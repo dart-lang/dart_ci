@@ -5,7 +5,7 @@
 import 'model/commit.dart';
 
 String getTestSourceUrl(List<Commit> commits, Change change, bool isTryResult) {
-  const serviceUrl = 'https://dart-ci.appspot.com/test';
+  const serviceUrl = 'https://current-results-qvyo5rktwa-uc.a.run.app/test';
   if (isTryResult) {
     return '$serviceUrl/cl/${change.review}/${change.patchset}/${change.name}';
   } else {
