@@ -168,6 +168,7 @@ class FirestoreService {
     final lastCommit = await query(
       from: 'commits',
       orderBy: orderBy('index', false),
+      limit: 1,
     );
     return _commit(lastCommit.first);
   }

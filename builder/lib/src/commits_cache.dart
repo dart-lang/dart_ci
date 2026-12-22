@@ -87,6 +87,7 @@ class CommitsCache {
     );
     if (commits.isEmpty) {
       print('Found no new commits between $lastHash and $branch');
+      return;
     }
     print('Fetched new commits from Gerrit (gitiles): $commits');
     final first = commits.last;
